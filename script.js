@@ -415,9 +415,13 @@ function loadCompetition() {
           seasonInfo.textContent = message;
         }
 
-        if (teamsList) {
-          teamsList.textContent = message;
+        if (teamsList) teamsList.textContent = message;
+        if (fixturesList) fixturesList.textContent = message;
+        if (trophyCabinetContent) trophyCabinetContent.textContent = message;
+        if (leagueTable) {
+          leagueTable.innerHTML = '<tr><td colspan="10">' + escapeHTML(message) + '</td></tr>';
         }
+        if (registrationMessage) registrationMessage.textContent = message;
       }
     );
 
@@ -2605,25 +2609,32 @@ function renderEverything() {
 // FIREBASE READY
 // =========================================================
 
+let firebaseReadyChecks = 0;
+
 function startPublicApp() {
 
-  if (
-    !window.firebaseReady ||
-    !window.db
-  ) {
+  if (!window.firebaseReady || !window.db) {
+    firebaseReadyChecks++;
 
-    setTimeout(
-      startPublicApp,
-      200
-    );
+    if (firebaseReadyChecks >= 75) {
+      const message = "Firebase did not initialize. Please refresh the page and check the test Firebase connection.";
+      if (seasonInfo) seasonInfo.textContent = message;
+      if (teamsList) teamsList.textContent = message;
+      if (fixturesList) fixturesList.textContent = message;
+      if (trophyCabinetContent) trophyCabinetContent.textContent = message;
+      if (leagueTable) {
+        leagueTable.innerHTML = '<tr><td colspan="10">' + escapeHTML(message) + '</td></tr>';
+      }
+      if (registrationMessage) registrationMessage.textContent = message;
+      return;
+    }
 
+    setTimeout(startPublicApp, 200);
     return;
   }
 
-
   loadCompetition();
 }
-
 
 startPublicApp(); 
 
