@@ -79,8 +79,7 @@ let champions = {
   thirdPlace: ""
 };
 
-let leagueHistory = [];
-let championsHistory = [];
+let trophyCabinet = [];
 
 let competitionUnsubscribe = null;
 let registrationUnsubscribe = null;
@@ -220,299 +219,44 @@ const logoutButton =
 const seasonControlMessage =
   document.getElementById("seasonControlMessage");
 
-const leagueTitleChampionInput =
-  document.getElementById("leagueTitleChampion");
-
-const leagueTitleTrophiesInput =
-  document.getElementById("leagueTitleTrophies");
-
-const saveLeagueTitleButton =
-  document.getElementById("saveLeagueTitleButton");
-
-const leagueTitleMessage =
-  document.getElementById("leagueTitleMessage");
-
-const adminLeagueTitleList =
-  document.getElementById("adminLeagueTitleList");
-
-const championsTitleChampionInput =
-  document.getElementById("championsTitleChampion");
-
-const championsTitleTrophiesInput =
-  document.getElementById("championsTitleTrophies");
-
-const saveChampionsTitleButton =
-  document.getElementById("saveChampionsTitleButton");
-
-const championsTitleMessage =
-  document.getElementById("championsTitleMessage");
-
-const adminChampionsTitleList =
-  document.getElementById("adminChampionsTitleList");
-
-// =========================================================
-// ADMIN NAVIGATION
-// =========================================================
-
-const adminNavButtons =
-  document.querySelectorAll(".admin-nav-button");
-
-const adminPageSections =
-  document.querySelectorAll(".admin-page-section");
-
-function showAdminPage(page) {
-
-  adminPageSections.forEach(function(section) {
-
-    const sectionPage =
-      section.dataset.adminPageSection;
-
-    section.style.display =
-      sectionPage === page
-        ? ""
-        : "none";
-  });
-
-  adminNavButtons.forEach(function(button) {
-
-    const buttonPage =
-      button.dataset.adminPage;
-
-    button.classList.toggle(
-      "active",
-      buttonPage === page
-    );
-  });
+const trophyTeamNameInput=document.getElementById("trophyTeamName");
+const addTrophyButton=document.getElementById("addTrophyButton");
+const trophyCabinetMessage=document.getElementById("trophyCabinetMessage");
+const adminTrophyCabinetList=document.getElementById("adminTrophyCabinetList");
+function getCabinetTeam(r){return String(r?.teamName||r?.champion||"").trim();}
+function getCabinetCount(r){const n=Number(r?.trophies);return Number.isInteger(n)&&n>=0?n:(r?.champion?1:0);}
+function mergeLegacyTrophyRecords(data){
+ const totals=new Map();
+ for(const r of [...(Array.isArray(data?.leagueHistory)?data.leagueHistory:[]),...(Array.isArray(data?.championsHistory)?data.championsHistory:[])]){
+  const name=getCabinetTeam(r);if(!name)continue;const key=name.toLocaleLowerCase(),old=totals.get(key);
+  totals.set(key,{id:old?.id||"cabinet-"+key.replace(/[^a-z0-9]+/g,"-"),teamName:old?.teamName||name,trophies:(old?.trophies||0)+getCabinetCount(r)});
+ }
+ return [...totals.values()];
 }
-
-adminNavButtons.forEach(function(button) {
-
-  button.addEventListener(
-    "click",
-    function() {
-
-      showAdminPage(
-        button.dataset.adminPage
-      );
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
-    }
-  );
-});
-
-showAdminPage("registrations");
-
-
-function escapeHTML(value) {
-  const div = document.createElement("div");
-  div.textContent = String(value ?? "");
-  return div.innerHTML;
+function renderAdminTrophyCabinet(){
+ if(!adminTrophyCabinetList)return;
+ const rows=[...trophyCabinet].sort((a,b)=>getCabinetCount(b)-getCabinetCount(a)||getCabinetTeam(a).localeCompare(getCabinetTeam(b)));
+ if(!rows.length){adminTrophyCabinetList.innerHTML="<p>No trophy records yet.</p>";return;}
+ adminTrophyCabinetList.innerHTML=`<table class="trophy-record-table"><thead><tr><th>Team Name</th><th>Total Trophies</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(getCabinetTeam(r))}</td><td><strong>🏆 ${getCabinetCount(r)}</strong></td></tr>`).join("")}</tbody></table>`;
 }
-
-function getTitleRecordTeam(record) {
-  return String(record?.teamName || record?.champion || "").trim();
+async function addOneTrophy(){
+ const name=String(trophyTeamNameInput?.value||"").trim();
+ if(!name){if(trophyCabinetMessage)trophyCabinetMessage.textContent="Enter a team name first.";return;}
+ const old=trophyCabinet.find(r=>getCabinetTeam(r).toLocaleLowerCase()===name.toLocaleLowerCase());
+ const count=old?getCabinetCount(old):0;
+ const action=old?"increase its total to "+(count+1):"add this team with 1 trophy";
+ if(!confirm("Confirm: "+name+" — "+action+"? This action cannot be undone."))return;
+ const next=old?trophyCabinet.map(r=>r.id===old.id?{...r,teamName:getCabinetTeam(r),trophies:count+1,updatedAt:Date.now()}:r):[...trophyCabinet,{id:"cabinet-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),teamName:name,trophies:1,updatedAt:Date.now()}];
+ if(addTrophyButton)addTrophyButton.disabled=true;
+ try{
+  await setDoc(doc(window.db,"competition","main"),{trophyCabinet:next},{merge:true});
+  trophyCabinet=next;if(trophyTeamNameInput)trophyTeamNameInput.value="";
+  renderAdminTrophyCabinet();if(trophyCabinetMessage)trophyCabinetMessage.textContent="✅ One trophy added to "+name+".";
+ }catch(error){console.error("Trophy Cabinet update failed:",error);if(trophyCabinetMessage)trophyCabinetMessage.textContent="❌ Could not add trophy: "+(error?.message||"Unknown error.");}
+ finally{if(addTrophyButton)addTrophyButton.disabled=false;}
 }
+if(addTrophyButton)addTrophyButton.addEventListener("click",addOneTrophy);
 
-function getTitleRecordTrophies(record) {
-  const value = Number(record?.trophies);
-  if (Number.isInteger(value) && value >= 0) return value;
-
-  // Backward compatibility for any older manually-entered winner records.
-  return record?.champion ? 1 : 0;
-}
-
-function renderTitleHistoryAdmin(records, container, emptyMessage, deleteAttribute) {
-  if (!container) return;
-
-  const validRecords = Array.isArray(records)
-    ? [...records].filter(record => getTitleRecordTeam(record))
-    : [];
-
-  validRecords.sort((a, b) =>
-    getTitleRecordTrophies(b) - getTitleRecordTrophies(a) ||
-    getTitleRecordTeam(a).localeCompare(getTitleRecordTeam(b))
-  );
-
-  if (!validRecords.length) {
-    container.innerHTML = `<p>${emptyMessage}</p>`;
-    return;
-  }
-
-  container.innerHTML = validRecords.map(record => `
-    <div class="league-title-admin-record">
-      <strong>${escapeHTML(getTitleRecordTeam(record))}</strong>
-      <span>🏆 ${getTitleRecordTrophies(record)} trophies</span>
-      <button type="button" ${deleteAttribute}="${escapeHTML(record.id)}">Delete</button>
-    </div>
-  `).join("");
-}
-
-function renderLeagueTitleHistoryAdmin() {
-  renderTitleHistoryAdmin(
-    leagueHistory,
-    adminLeagueTitleList,
-    "No league trophy records yet.",
-    "data-delete-league-title"
-  );
-}
-
-function renderChampionsTitleHistoryAdmin() {
-  renderTitleHistoryAdmin(
-    championsHistory,
-    adminChampionsTitleList,
-    "No Champions League trophy records yet.",
-    "data-delete-champions-title"
-  );
-}
-
-async function saveTitleHistoryRecord(type) {
-  const isChampions = type === "champions";
-  const teamInput = isChampions
-    ? championsTitleChampionInput
-    : leagueTitleChampionInput;
-  const trophiesInput = isChampions
-    ? championsTitleTrophiesInput
-    : leagueTitleTrophiesInput;
-  const message = isChampions
-    ? championsTitleMessage
-    : leagueTitleMessage;
-  const records = isChampions ? championsHistory : leagueHistory;
-  const field = isChampions ? "championsHistory" : "leagueHistory";
-  const label = isChampions ? "Champions League" : "League";
-
-  const teamName = String(teamInput?.value || "").trim();
-  const trophies = Number(trophiesInput?.value);
-
-  if (!teamName || trophiesInput?.value === "" ||
-      !Number.isInteger(trophies) || trophies < 0 || trophies > 999) {
-    if (message) {
-      message.textContent = "Enter a team name and a whole number of trophies (0–999).";
-    }
-    return;
-  }
-
-  // One record per team. Saving an existing team updates its trophy total.
-  const existing = records.find(record =>
-    getTitleRecordTeam(record).toLowerCase() === teamName.toLowerCase()
-  );
-
-  const nextHistory = existing
-    ? records.map(record =>
-        record.id === existing.id
-          ? { id: record.id, teamName, trophies, updatedAt: Date.now() }
-          : record
-      )
-    : [
-        ...records,
-        {
-          id: (isChampions ? "champions-title-" : "league-title-") + Date.now(),
-          teamName,
-          trophies,
-          updatedAt: Date.now()
-        }
-      ];
-
-  try {
-    await setDoc(
-      doc(window.db, "competition", "main"),
-      { [field]: nextHistory },
-      { merge: true }
-    );
-
-    if (isChampions) {
-      championsHistory = nextHistory;
-      championsTitleChampionInput.value = "";
-      championsTitleTrophiesInput.value = "";
-      renderChampionsTitleHistoryAdmin();
-    } else {
-      leagueHistory = nextHistory;
-      leagueTitleChampionInput.value = "";
-      leagueTitleTrophiesInput.value = "";
-      renderLeagueTitleHistoryAdmin();
-    }
-
-    if (message) {
-      message.textContent = `✅ ${label} trophy record saved.`;
-    }
-  } catch (error) {
-    console.error(label + " trophy record save failed:", error);
-    if (message) {
-      message.textContent = "❌ Could not save: " + (error?.message || "Unknown error.");
-    }
-  }
-}
-
-async function deleteTitleHistoryRecord(type, recordId) {
-  if (!recordId) return;
-
-  const isChampions = type === "champions";
-  const records = isChampions ? championsHistory : leagueHistory;
-  const field = isChampions ? "championsHistory" : "leagueHistory";
-  const label = isChampions ? "Champions League" : "League";
-  const message = isChampions ? championsTitleMessage : leagueTitleMessage;
-
-  if (!confirm(`Delete this ${label} trophy record?`)) return;
-
-  const nextHistory = records.filter(record =>
-    String(record?.id || "") !== String(recordId)
-  );
-
-  try {
-    await setDoc(
-      doc(window.db, "competition", "main"),
-      { [field]: nextHistory },
-      { merge: true }
-    );
-
-    if (isChampions) {
-      championsHistory = nextHistory;
-      renderChampionsTitleHistoryAdmin();
-    } else {
-      leagueHistory = nextHistory;
-      renderLeagueTitleHistoryAdmin();
-    }
-
-    if (message) message.textContent = `${label} trophy record deleted.`;
-  } catch (error) {
-    console.error(label + " trophy record delete failed:", error);
-    if (message) {
-      message.textContent = "❌ Could not delete: " + (error?.message || "Unknown error.");
-    }
-  }
-}
-
-if (saveLeagueTitleButton) {
-  saveLeagueTitleButton.addEventListener("click", () =>
-    saveTitleHistoryRecord("league")
-  );
-}
-
-if (saveChampionsTitleButton) {
-  saveChampionsTitleButton.addEventListener("click", () =>
-    saveTitleHistoryRecord("champions")
-  );
-}
-
-if (adminLeagueTitleList) {
-  adminLeagueTitleList.addEventListener("click", function(event) {
-    const button = event.target.closest("[data-delete-league-title]");
-    if (button) {
-      deleteTitleHistoryRecord("league", button.dataset.deleteLeagueTitle);
-    }
-  });
-}
-
-if (adminChampionsTitleList) {
-  adminChampionsTitleList.addEventListener("click", function(event) {
-    const button = event.target.closest("[data-delete-champions-title]");
-    if (button) {
-      deleteTitleHistoryRecord("champions", button.dataset.deleteChampionsTitle);
-    }
-  });
-}
 
 function normalizeTeamName(name) {
   return String(name || "")
@@ -672,13 +416,7 @@ function normalizeCompetitionData(data) {
     ...(data?.champions || {})
   };
 
-  leagueHistory = Array.isArray(data?.leagueHistory)
-    ? data.leagueHistory
-    : [];
-
-  championsHistory = Array.isArray(data?.championsHistory)
-    ? data.championsHistory
-    : [];
+  trophyCabinet = Array.isArray(data?.trophyCabinet) ? data.trophyCabinet : mergeLegacyTrophyRecords(data);
 }
 
 async function loadCompetition() {
@@ -704,12 +442,10 @@ async function loadCompetition() {
       season = createDefaultSeason();
       knockout = createDefaultKnockout();
       champions = createDefaultChampions();
-      leagueHistory = [];
-      championsHistory = [];
+      trophyCabinet = [];
     }
 
-    renderLeagueTitleHistoryAdmin();
-    renderChampionsTitleHistoryAdmin();
+    renderAdminTrophyCabinet();
 
     if (typeof renderAll === "function") {
       renderAll();
@@ -746,8 +482,7 @@ async function saveCompetition() {
         fixtures,
         knockout,
         champions,
-        leagueHistory,
-        championsHistory
+        trophyCabinet
       },
       {
         merge: true
