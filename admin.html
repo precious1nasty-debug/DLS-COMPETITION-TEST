@@ -513,72 +513,58 @@
 
   <section class="admin-section admin-page-section" data-admin-page-section="league-titles">
 
-    <h2>🏆 League & Champions League Title Records</h2>
-    <p>Only the league champion is recorded. These records remain when a new season starts.</p>
+    <h2>🏆 Trophy Records</h2>
+    <p>Enter each team's name and total trophies won. Update the number whenever it changes.</p>
 
-    <label for="leagueTitleSeason">Season / Year</label>
-    <input
-      type="text"
-      id="leagueTitleSeason"
-      placeholder="e.g. 2026 Season"
-      maxlength="60"
-      autocomplete="off"
-    >
-
-    <label for="leagueTitleChampion">Winning Team</label>
+    <h3>League Trophies</h3>
+    <label for="leagueTitleChampion">Team Name</label>
     <input
       type="text"
       id="leagueTitleChampion"
-      placeholder="Enter the league champion"
+      placeholder="Enter team name"
       maxlength="80"
       autocomplete="off"
     >
-
-    <button type="button" id="saveLeagueTitleButton">
-      💾 Save League Winner
-    </button>
-
+    <label for="leagueTitleTrophies">Number of Trophies</label>
+    <input
+      type="number"
+      id="leagueTitleTrophies"
+      placeholder="e.g. 3"
+      min="0"
+      max="999"
+      step="1"
+    >
+    <button type="button" id="saveLeagueTitleButton">💾 Save League Trophy Record</button>
     <p id="leagueTitleMessage" role="status"></p>
-
-    <h3>Saved League Winners</h3>
     <div id="adminLeagueTitleList">
-      <p>No league winners uploaded yet.</p>
+      <p>No league trophy records yet.</p>
     </div>
 
     <hr>
 
-    <h3>🏆 Champions League Winner</h3>
-    <p>Upload the Champions League champion for each season/year.</p>
-
-    <label for="championsTitleSeason">Season / Year</label>
-    <input
-      type="text"
-      id="championsTitleSeason"
-      placeholder="e.g. 2026 Season"
-      maxlength="60"
-      autocomplete="off"
-    >
-
-    <label for="championsTitleChampion">Winning Team</label>
+    <h3>Champions League Trophies</h3>
+    <label for="championsTitleChampion">Team Name</label>
     <input
       type="text"
       id="championsTitleChampion"
-      placeholder="Enter the Champions League champion"
+      placeholder="Enter team name"
       maxlength="80"
       autocomplete="off"
     >
-
-    <button type="button" id="saveChampionsTitleButton">
-      💾 Save Champions League Winner
-    </button>
-
+    <label for="championsTitleTrophies">Number of Trophies</label>
+    <input
+      type="number"
+      id="championsTitleTrophies"
+      placeholder="e.g. 2"
+      min="0"
+      max="999"
+      step="1"
+    >
+    <button type="button" id="saveChampionsTitleButton">💾 Save Champions League Trophy Record</button>
     <p id="championsTitleMessage" role="status"></p>
-
-    <h3>Saved Champions League Winners</h3>
     <div id="adminChampionsTitleList">
-      <p>No Champions League winners uploaded yet.</p>
+      <p>No Champions League trophy records yet.</p>
     </div>
-
   </section>
 
 
@@ -665,7 +651,7 @@
 
 <script
   type="module"
-  src="admin.js?v=20261202-2"
+  src="admin.js?v=20261202-3"
 ></script>
 
 </body>
