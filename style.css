@@ -4459,3 +4459,8 @@ footer {
 #trophy-cabinet .trophy-record-table td:last-child {
   color: #172033 !important;
 }
+
+/* Make the Total Trophies column heading readable on the cabinet. */
+#trophy-cabinet .trophy-record-table th:last-child {
+  color: #172033 !important;
+}
