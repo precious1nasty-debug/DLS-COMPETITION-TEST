@@ -220,11 +220,11 @@ const logoutButton =
 const seasonControlMessage =
   document.getElementById("seasonControlMessage");
 
-const leagueTitleSeasonInput =
-  document.getElementById("leagueTitleSeason");
-
 const leagueTitleChampionInput =
   document.getElementById("leagueTitleChampion");
+
+const leagueTitleTrophiesInput =
+  document.getElementById("leagueTitleTrophies");
 
 const saveLeagueTitleButton =
   document.getElementById("saveLeagueTitleButton");
@@ -235,11 +235,11 @@ const leagueTitleMessage =
 const adminLeagueTitleList =
   document.getElementById("adminLeagueTitleList");
 
-const championsTitleSeasonInput =
-  document.getElementById("championsTitleSeason");
-
 const championsTitleChampionInput =
   document.getElementById("championsTitleChampion");
+
+const championsTitleTrophiesInput =
+  document.getElementById("championsTitleTrophies");
 
 const saveChampionsTitleButton =
   document.getElementById("saveChampionsTitleButton");
@@ -312,18 +312,28 @@ function escapeHTML(value) {
   return div.innerHTML;
 }
 
+function getTitleRecordTeam(record) {
+  return String(record?.teamName || record?.champion || "").trim();
+}
+
+function getTitleRecordTrophies(record) {
+  const value = Number(record?.trophies);
+  if (Number.isInteger(value) && value >= 0) return value;
+
+  // Backward compatibility for any older manually-entered winner records.
+  return record?.champion ? 1 : 0;
+}
+
 function renderTitleHistoryAdmin(records, container, emptyMessage, deleteAttribute) {
   if (!container) return;
 
   const validRecords = Array.isArray(records)
-    ? [...records].filter(record =>
-        String(record?.champion || "").trim() &&
-        String(record?.seasonName || "").trim()
-      )
+    ? [...records].filter(record => getTitleRecordTeam(record))
     : [];
 
   validRecords.sort((a, b) =>
-    Number(b.completedAt || 0) - Number(a.completedAt || 0)
+    getTitleRecordTrophies(b) - getTitleRecordTrophies(a) ||
+    getTitleRecordTeam(a).localeCompare(getTitleRecordTeam(b))
   );
 
   if (!validRecords.length) {
@@ -333,12 +343,9 @@ function renderTitleHistoryAdmin(records, container, emptyMessage, deleteAttribu
 
   container.innerHTML = validRecords.map(record => `
     <div class="league-title-admin-record">
-      <strong>${escapeHTML(record.seasonName)}</strong>
-      <span>🏆 ${escapeHTML(record.champion)}</span>
-      <button
-        type="button"
-        ${deleteAttribute}="${escapeHTML(record.id)}"
-      >Delete</button>
+      <strong>${escapeHTML(getTitleRecordTeam(record))}</strong>
+      <span>🏆 ${getTitleRecordTrophies(record)} trophies</span>
+      <button type="button" ${deleteAttribute}="${escapeHTML(record.id)}">Delete</button>
     </div>
   `).join("");
 }
@@ -347,7 +354,7 @@ function renderLeagueTitleHistoryAdmin() {
   renderTitleHistoryAdmin(
     leagueHistory,
     adminLeagueTitleList,
-    "No league winners uploaded yet.",
+    "No league trophy records yet.",
     "data-delete-league-title"
   );
 }
@@ -356,60 +363,57 @@ function renderChampionsTitleHistoryAdmin() {
   renderTitleHistoryAdmin(
     championsHistory,
     adminChampionsTitleList,
-    "No Champions League winners uploaded yet.",
+    "No Champions League trophy records yet.",
     "data-delete-champions-title"
   );
 }
 
 async function saveTitleHistoryRecord(type) {
   const isChampions = type === "champions";
-  const seasonInput = isChampions
-    ? championsTitleSeasonInput
-    : leagueTitleSeasonInput;
-  const championInput = isChampions
+  const teamInput = isChampions
     ? championsTitleChampionInput
     : leagueTitleChampionInput;
+  const trophiesInput = isChampions
+    ? championsTitleTrophiesInput
+    : leagueTitleTrophiesInput;
   const message = isChampions
     ? championsTitleMessage
     : leagueTitleMessage;
   const records = isChampions ? championsHistory : leagueHistory;
   const field = isChampions ? "championsHistory" : "leagueHistory";
   const label = isChampions ? "Champions League" : "League";
-  const idPrefix = isChampions ? "champions-title-" : "league-title-";
 
-  const seasonName = String(seasonInput?.value || "").trim();
-  const champion = String(championInput?.value || "").trim();
+  const teamName = String(teamInput?.value || "").trim();
+  const trophies = Number(trophiesInput?.value);
 
-  if (!seasonName || !champion) {
+  if (!teamName || trophiesInput?.value === "" ||
+      !Number.isInteger(trophies) || trophies < 0 || trophies > 999) {
     if (message) {
-      message.textContent =
-        "Enter both the season/year and winning team.";
+      message.textContent = "Enter a team name and a whole number of trophies (0–999).";
     }
     return;
   }
 
-  const duplicate = records.some(record =>
-    String(record?.seasonName || "").trim().toLowerCase() ===
-    seasonName.toLowerCase()
+  // One record per team. Saving an existing team updates its trophy total.
+  const existing = records.find(record =>
+    getTitleRecordTeam(record).toLowerCase() === teamName.toLowerCase()
   );
 
-  if (duplicate) {
-    if (message) {
-      message.textContent =
-        `A ${label} winner is already recorded for this season/year. Delete that record first if you need to replace it.`;
-    }
-    return;
-  }
-
-  const nextHistory = [
-    ...records,
-    {
-      id: idPrefix + Date.now(),
-      seasonName,
-      champion,
-      completedAt: Date.now()
-    }
-  ];
+  const nextHistory = existing
+    ? records.map(record =>
+        record.id === existing.id
+          ? { id: record.id, teamName, trophies, updatedAt: Date.now() }
+          : record
+      )
+    : [
+        ...records,
+        {
+          id: (isChampions ? "champions-title-" : "league-title-") + Date.now(),
+          teamName,
+          trophies,
+          updatedAt: Date.now()
+        }
+      ];
 
   try {
     await setDoc(
@@ -420,25 +424,23 @@ async function saveTitleHistoryRecord(type) {
 
     if (isChampions) {
       championsHistory = nextHistory;
-      championsTitleSeasonInput.value = "";
       championsTitleChampionInput.value = "";
+      championsTitleTrophiesInput.value = "";
       renderChampionsTitleHistoryAdmin();
     } else {
       leagueHistory = nextHistory;
-      leagueTitleSeasonInput.value = "";
       leagueTitleChampionInput.value = "";
+      leagueTitleTrophiesInput.value = "";
       renderLeagueTitleHistoryAdmin();
     }
 
     if (message) {
-      message.textContent = `✅ ${label} winner saved and published.`;
+      message.textContent = `✅ ${label} trophy record saved.`;
     }
   } catch (error) {
-    console.error(label + " title save failed:", error);
+    console.error(label + " trophy record save failed:", error);
     if (message) {
-      message.textContent =
-        "❌ Could not save winner: " +
-        (error?.message || "Unknown error.");
+      message.textContent = "❌ Could not save: " + (error?.message || "Unknown error.");
     }
   }
 }
@@ -452,7 +454,7 @@ async function deleteTitleHistoryRecord(type, recordId) {
   const label = isChampions ? "Champions League" : "League";
   const message = isChampions ? championsTitleMessage : leagueTitleMessage;
 
-  if (!confirm(`Delete this ${label} winner record?`)) return;
+  if (!confirm(`Delete this ${label} trophy record?`)) return;
 
   const nextHistory = records.filter(record =>
     String(record?.id || "") !== String(recordId)
@@ -473,15 +475,11 @@ async function deleteTitleHistoryRecord(type, recordId) {
       renderLeagueTitleHistoryAdmin();
     }
 
-    if (message) {
-      message.textContent = `${label} winner record deleted.`;
-    }
+    if (message) message.textContent = `${label} trophy record deleted.`;
   } catch (error) {
-    console.error(label + " title delete failed:", error);
+    console.error(label + " trophy record delete failed:", error);
     if (message) {
-      message.textContent =
-        "❌ Could not delete the record: " +
-        (error?.message || "Unknown error.");
+      message.textContent = "❌ Could not delete: " + (error?.message || "Unknown error.");
     }
   }
 }
