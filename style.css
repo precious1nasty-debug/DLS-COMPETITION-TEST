@@ -4453,3 +4453,9 @@ footer {
     padding: 8px 4px;
   }
 }
+
+
+/* Trophy counts: keep the numbers readable on the cabinet. */
+#trophy-cabinet .trophy-record-table td:last-child {
+  color: #172033 !important;
+}
