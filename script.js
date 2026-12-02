@@ -50,6 +50,9 @@ let champions = {
   prizeCurrency: ""
 };
 
+let leagueHistory = [];
+let championsHistory = [];
+
 
 // =========================================================
 // DOM
@@ -108,6 +111,12 @@ const championsPodiumContent =
   document.getElementById(
     "championsPodiumContent"
   );
+
+const leagueHistoryContent =
+  document.getElementById("leagueHistoryContent");
+
+const championsHistoryContent =
+  document.getElementById("championsHistoryContent");
 
 const registrationForm =
   document.getElementById(
@@ -267,6 +276,28 @@ function hasResult(fixture) {
   );
 }
 
+// =========================================================
+// REGULAR LEAGUE COMPLETION (PUBLIC DISPLAY ONLY)
+// A voided fixture is resolved but never contributes to
+// the table because getFixtureResult() excludes voids.
+// This does not write to or modify Firestore data.
+// =========================================================
+
+function isRegularLeagueComplete() {
+
+  return (
+    season.format === "league" &&
+    season.started === true &&
+    Array.isArray(fixtures) &&
+    fixtures.length > 0 &&
+    fixtures.every(
+      fixture =>
+        fixture?.voided === true ||
+        hasResult(fixture)
+    )
+  );
+}
+
 
 // =========================================================
 // LOAD COMPETITION
@@ -289,6 +320,8 @@ function loadCompetition() {
 
         if (!snapshot.exists()) {
 
+          leagueHistory = [];
+          championsHistory = [];
           renderEverything();
 
           return;
@@ -308,6 +341,16 @@ function loadCompetition() {
         fixtures =
           Array.isArray(data.fixtures)
             ? data.fixtures
+            : [];
+
+        leagueHistory =
+          Array.isArray(data.leagueHistory)
+            ? data.leagueHistory
+            : [];
+
+        championsHistory =
+          Array.isArray(data.championsHistory)
+            ? data.championsHistory
             : [];
 
 
@@ -433,7 +476,8 @@ function renderSeason() {
 
 
   if (
-    season.phase === "completed"
+    season.phase === "completed" ||
+    isRegularLeagueComplete()
   ) {
 
     status =
@@ -2098,6 +2142,107 @@ function renderWinnerCelebration() {
     return;
   }
 
+  // Regular League podium is calculated from the public
+  // standings only after every fixture is either scored or voided.
+  // No fixtures, results, season fields, or Firebase data are changed.
+  if (season.format === "league") {
+
+    if (!isRegularLeagueComplete()) {
+      winnerCelebration.style.display = "none";
+      winnerCelebration.innerHTML = "";
+      return;
+    }
+
+    const topThree =
+      calculateTable().slice(0, 3);
+
+    if (topThree.length < 3) {
+      winnerCelebration.style.display = "none";
+      winnerCelebration.innerHTML = "";
+      return;
+    }
+
+    const leagueChampion = topThree[0].team;
+    const leagueRunnerUp = topThree[1].team;
+    const leagueThirdPlace = topThree[2].team;
+
+    winnerCelebration.style.display = "block";
+    winnerCelebration.innerHTML = `
+      <div class="ucl-stage">
+
+        <div class="stage-stars" aria-hidden="true">
+          <span>✦</span><span>·</span><span>✦</span>
+          <span>·</span><span>✦</span><span>·</span>
+          <span>✦</span>
+        </div>
+
+        <div class="stage-crawler-wrap">
+          <div class="stage-crawler">
+            🏆 CONGRATULATIONS — ${escapeHTML(leagueChampion)} — LEAGUE CHAMPIONS 🏆
+          </div>
+        </div>
+
+        <div class="stage-spotlight spotlight-left"></div>
+        <div class="stage-spotlight spotlight-right"></div>
+
+        <div class="stage-title">
+          <span>DLS COMPETITION</span>
+          <strong>LEAGUE CHAMPION</strong>
+        </div>
+
+        <div class="stage-trophy-area">
+          <div class="stage-firework firework-one">✦</div>
+          <div class="stage-firework firework-two">✧</div>
+          <div class="stage-firework firework-three">✦</div>
+          <div class="stage-trophy" aria-label="League trophy">🏆</div>
+          <div class="stage-medal">🥇</div>
+        </div>
+
+        <div class="stage-winner-name">
+          ${escapeHTML(leagueChampion)}
+        </div>
+
+        <div class="stage-podium">
+
+          <div class="podium-block podium-left">
+            <span>2ND PLACE</span>
+            <strong class="podium-team-name">
+              ${escapeHTML(leagueRunnerUp)}
+            </strong>
+          </div>
+
+          <div class="podium-block podium-center">
+            <div class="podium-crown" aria-hidden="true">👑</div>
+            <span>🏆 CHAMPION 🏆</span>
+            <strong class="podium-team-name podium-champion-name">
+              ${escapeHTML(leagueChampion)}
+            </strong>
+            <b>1</b>
+          </div>
+
+          <div class="podium-block podium-right">
+            <span>3RD PLACE</span>
+            <strong class="podium-team-name">
+              ${escapeHTML(leagueThirdPlace)}
+            </strong>
+          </div>
+
+        </div>
+
+        <div class="stage-congratulations">
+          Congratulations to the League Champions!
+        </div>
+
+        <div class="stage-confetti" aria-hidden="true">
+          ✦ ･ ✧ ･ ✦ ･ ✧ ･ ✦ ･ ✧ ･ ✦
+        </div>
+
+      </div>
+    `;
+
+    return;
+  }
+
   const champion =
     champions.champion || "";
 
@@ -2376,6 +2521,106 @@ if (registrationForm) {
 
 
 // =========================================================
+// ADMIN-UPLOADED LEAGUE AND CHAMPIONS LEAGUE WINNERS
+// The admin uploads one champion and season/year per competition.
+// =========================================================
+
+function renderCompetitionTitleHistory(container, records, competitionLabel) {
+  if (!container) return;
+
+  const validRecords = Array.isArray(records)
+    ? [...records].filter(record =>
+        String(record?.champion || "").trim() &&
+        String(record?.seasonName || "").trim()
+      )
+    : [];
+
+  validRecords.sort((a, b) =>
+    Number(b.completedAt || 0) - Number(a.completedAt || 0)
+  );
+
+  if (!validRecords.length) {
+    container.innerHTML =
+      `<p>No ${competitionLabel} winners have been uploaded yet.</p>`;
+    return;
+  }
+
+  const titleCounts = {};
+
+  validRecords.forEach(record => {
+    const champion = String(record.champion || "").trim();
+    const key = champion.toLowerCase();
+
+    if (!titleCounts[key]) {
+      titleCounts[key] = { team: champion, titles: 0 };
+    }
+
+    titleCounts[key].titles++;
+  });
+
+  const titleRows = Object.values(titleCounts)
+    .sort((a, b) =>
+      b.titles - a.titles || a.team.localeCompare(b.team)
+    )
+    .map((item, index) => `
+      <tr>
+        <td>${index + 1}</td>
+        <td>${escapeHTML(item.team)}</td>
+        <td><strong>${item.titles}</strong></td>
+      </tr>
+    `).join("");
+
+  const seasonCards = validRecords.map(record => `
+    <article class="league-history-card">
+      <div class="league-history-season">
+        <strong>${escapeHTML(record.seasonName)}</strong>
+      </div>
+      <div class="league-history-podium">
+        <div class="history-champion">
+          <span>🏆 ${competitionLabel} Winner</span>
+          <strong>${escapeHTML(record.champion)}</strong>
+        </div>
+      </div>
+    </article>
+  `).join("");
+
+  container.innerHTML = `
+    <div class="league-title-record">
+      <h3>🏆 All-Time ${competitionLabel} Titles</h3>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Pos</th><th>Team</th><th>Titles</th></tr>
+          </thead>
+          <tbody>${titleRows}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="league-season-records">
+      <h3>📜 ${competitionLabel} Winners by Season</h3>
+      ${seasonCards}
+    </div>
+  `;
+}
+
+function renderLeagueHistory() {
+  renderCompetitionTitleHistory(
+    leagueHistoryContent,
+    leagueHistory,
+    "League"
+  );
+}
+
+function renderChampionsHistory() {
+  renderCompetitionTitleHistory(
+    championsHistoryContent,
+    championsHistory,
+    "Champions League"
+  );
+}
+
+
+// =========================================================
 // RENDER EVERYTHING
 // =========================================================
 
@@ -2384,6 +2629,10 @@ function renderEverything() {
   renderSeason();
 
   renderWinnerCelebration();
+
+  renderLeagueHistory();
+
+  renderChampionsHistory();
 
   renderTeams();
 
