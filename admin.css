@@ -583,3 +583,62 @@ button {
     font-size: 14px;
   }
 }
+
+
+/* Compact Season controls for small mobile screens */
+.prize-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 12px 0 16px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.prize-toggle-label input[type="checkbox"] {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  flex: 0 0 22px;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+}
+.prize-toggle-label span {
+  flex: 1;
+  min-width: 0;
+}
+#saveChampionsPrizeButton,
+#startSeasonButton,
+#reopenRegistrationButton,
+#clearCompetitionButton,
+#logoutButton {
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.25;
+  margin: 8px 0;
+}
+#seasonControlMessage,
+#championsPrizeMessage {
+  font-size: 14px;
+  line-height: 1.4;
+}
+@media (max-width: 650px) {
+  .admin-page-section[data-admin-page-section="season"] h2 {
+    font-size: 21px;
+    margin-bottom: 12px;
+  }
+  .admin-page-section[data-admin-page-section="season"] {
+    padding: 13px;
+  }
+  .admin-page-section[data-admin-page-section="season"] .admin-buttons {
+    gap: 6px;
+  }
+  .prize-toggle-label {
+    min-height: 32px;
+    margin: 10px 0 12px;
+  }
+}
