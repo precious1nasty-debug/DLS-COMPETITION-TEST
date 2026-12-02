@@ -10,7 +10,7 @@
 
   <title>DLS Competition Admin</title>
 
-  <link rel="stylesheet" href="admin.css?v=20261202-1">
+  <link rel="stylesheet" href="admin.css?v=20261202-2">
 </head>
 
 <body>
@@ -87,7 +87,7 @@
     </button>
 
     <button type="button" class="admin-nav-button" data-admin-page="league-titles">
-      🏆 Title Records
+      🏆 Trophy Cabinet
     </button>
 
   </nav>
@@ -507,64 +507,15 @@
   </section>
 
 
-  <!-- ===================================================
-       LEAGUE WINNER / TITLE RECORDS
-  ==================================================== -->
-
   <section class="admin-section admin-page-section" data-admin-page-section="league-titles">
-
-    <h2>🏆 Trophy Records</h2>
-    <p>Enter each team's name and total trophies won. Update the number whenever it changes.</p>
-
-    <h3>League Trophies</h3>
-    <label for="leagueTitleChampion">Team Name</label>
-    <input
-      type="text"
-      id="leagueTitleChampion"
-      placeholder="Enter team name"
-      maxlength="80"
-      autocomplete="off"
-    >
-    <label for="leagueTitleTrophies">Number of Trophies</label>
-    <input
-      type="number"
-      id="leagueTitleTrophies"
-      placeholder="e.g. 3"
-      min="0"
-      max="999"
-      step="1"
-    >
-    <button type="button" id="saveLeagueTitleButton">💾 Save League Trophy Record</button>
-    <p id="leagueTitleMessage" role="status"></p>
-    <div id="adminLeagueTitleList">
-      <p>No league trophy records yet.</p>
-    </div>
-
-    <hr>
-
-    <h3>Champions League Trophies</h3>
-    <label for="championsTitleChampion">Team Name</label>
-    <input
-      type="text"
-      id="championsTitleChampion"
-      placeholder="Enter team name"
-      maxlength="80"
-      autocomplete="off"
-    >
-    <label for="championsTitleTrophies">Number of Trophies</label>
-    <input
-      type="number"
-      id="championsTitleTrophies"
-      placeholder="e.g. 2"
-      min="0"
-      max="999"
-      step="1"
-    >
-    <button type="button" id="saveChampionsTitleButton">💾 Save Champions League Trophy Record</button>
-    <p id="championsTitleMessage" role="status"></p>
-    <div id="adminChampionsTitleList">
-      <p>No Champions League trophy records yet.</p>
-    </div>
+    <h2>🏆 Trophy Cabinet</h2>
+    <p>Add one trophy at a time. League and Champions League trophies are combined.</p>
+    <label for="trophyTeamName">Team Name</label>
+    <input type="text" id="trophyTeamName" placeholder="Enter team name" maxlength="80" autocomplete="off">
+    <button type="button" id="addTrophyButton">➕ Add 1 Trophy</button>
+    <p id="trophyCabinetMessage" role="status"></p>
+    <h3>Recorded Teams</h3>
+    <div id="adminTrophyCabinetList"><p>Loading Trophy Cabinet...</p></div>
   </section>
 
 
@@ -651,7 +602,7 @@
 
 <script
   type="module"
-  src="admin.js?v=20261202-3"
+  src="admin.js?v=20261202-4"
 ></script>
 
 </body>
