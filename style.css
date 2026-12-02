@@ -4384,3 +4384,8 @@ footer {
     overflow-x: hidden;
   }
 }
+
+
+/* Public Teams page: show team and registered player clearly. */
+.public-team-card{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.public-player-name{display:block;color:#64748b;font-size:13px;font-weight:600;overflow-wrap:anywhere;}
