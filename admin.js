@@ -225,6 +225,48 @@ const addTrophyButton = document.getElementById("addTrophyButton");
 const trophyCabinetMessage = document.getElementById("trophyCabinetMessage");
 const adminTrophyCabinetList = document.getElementById("adminTrophyCabinetList");
 
+// =========================================================
+// ADMIN NAVIGATION — restored from the known-working baseline
+// =========================================================
+
+const adminNavButtons =
+  document.querySelectorAll(".admin-nav-button");
+
+const adminPageSections =
+  document.querySelectorAll(".admin-page-section");
+
+function showAdminPage(page) {
+  adminPageSections.forEach(function(section) {
+    section.style.display =
+      section.dataset.adminPageSection === page ? "" : "none";
+  });
+
+  adminNavButtons.forEach(function(button) {
+    button.classList.toggle(
+      "active",
+      button.dataset.adminPage === page
+    );
+  });
+}
+
+adminNavButtons.forEach(function(button) {
+  button.addEventListener("click", function() {
+    showAdminPage(button.dataset.adminPage);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+});
+
+showAdminPage("registrations");
+
+
+// Required HTML escaping helper used throughout admin rendering.
+function escapeHTML(value) {
+  const div = document.createElement("div");
+  div.textContent = String(value ?? "");
+  return div.innerHTML;
+}
+
+
 function getCabinetTeam(record) {
   return String(record?.teamName || record?.champion || "").trim();
 }
