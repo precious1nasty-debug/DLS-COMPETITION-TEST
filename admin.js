@@ -309,7 +309,10 @@ function renderAdminTrophyCabinet() {
         <tr>
           <td>${escapeHTML(getCabinetTeam(record))}</td>
           <td><strong>🏆 ${getCabinetCount(record)}</strong></td>
-          <td><button type="button" class="increase-team-trophy-button" data-increase-team-trophy="${escapeHTML(record.id)}">➕ Increase +1 Trophy</button></td>
+          <td>
+            <button type="button" class="increase-team-trophy-button" data-increase-team-trophy="${escapeHTML(record.id)}">➕ Increase +1 Trophy</button>
+            <button type="button" class="rename-team-trophy-button" data-rename-team-trophy="${escapeHTML(record.id)}">✏️ Edit Name</button>
+          </td>
         </tr>
       `).join("")}</tbody>
     </table>`;
@@ -344,11 +347,65 @@ async function increaseOneTrophy(recordId) {
     renderAdminTrophyCabinet();
   }
 }
+async function renameCabinetTeam(recordId) {
+  const existing = trophyCabinet.find(record => String(record.id) === String(recordId));
+  if (!existing) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "Team record not found. Refresh and try again.";
+    return;
+  }
+
+  const oldName = getCabinetTeam(existing);
+  const enteredName = window.prompt("Enter the new name for " + oldName + ":", oldName);
+  if (enteredName === null) return;
+
+  const newName = enteredName.trim().replace(/\\s+/g, " ");
+  if (!newName) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "Team name cannot be empty.";
+    return;
+  }
+  if (newName === oldName) return;
+
+  const duplicate = trophyCabinet.find(record =>
+    String(record.id) !== String(recordId) &&
+    getCabinetTeam(record).toLocaleLowerCase() === newName.toLocaleLowerCase()
+  );
+  if (duplicate) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "Another team already uses that name. Choose a different name.";
+    return;
+  }
+  if (!window.confirm("Change the team name from " + oldName + " to " + newName + "? Its trophy total will remain unchanged.")) return;
+
+  const nextCabinet = trophyCabinet.map(record =>
+    String(record.id) === String(recordId)
+      ? { ...record, teamName: newName, updatedAt: Date.now() }
+      : record
+  );
+
+  if (adminTrophyCabinetList) {
+    adminTrophyCabinetList.querySelectorAll("button").forEach(button => button.disabled = true);
+  }
+  try {
+    await setDoc(doc(window.db, "competition", "main"), { trophyCabinet: nextCabinet }, { merge: true });
+    trophyCabinet = nextCabinet;
+    renderAdminTrophyCabinet();
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "✅ Team name changed. Its trophy total was preserved.";
+  } catch (error) {
+    console.error("Trophy Cabinet rename failed:", error);
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "❌ Could not change team name: " + (error?.message || "Unknown error.");
+    renderAdminTrophyCabinet();
+  }
+}
+
 if (adminTrophyCabinetList) {
   adminTrophyCabinetList.addEventListener("click", function(event) {
-    const button = event.target.closest("[data-increase-team-trophy]");
-    if (!button) return;
-    increaseOneTrophy(button.dataset.increaseTeamTrophy);
+    const renameButton = event.target.closest("[data-rename-team-trophy]");
+    if (renameButton) {
+      renameCabinetTeam(renameButton.dataset.renameTeamTrophy);
+      return;
+    }
+    const increaseButton = event.target.closest("[data-increase-team-trophy]");
+    if (!increaseButton) return;
+    increaseOneTrophy(increaseButton.dataset.increaseTeamTrophy);
   });
 }
 async function addOneTrophy() {
