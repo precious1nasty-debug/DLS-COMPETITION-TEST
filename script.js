@@ -406,10 +406,17 @@ function loadCompetition() {
           error
         );
 
-        if (seasonInfo) {
+        const message =
+          "Unable to load competition data" +
+          (error?.code ? " (" + error.code + ")" : "") +
+          ". Please check the test Firebase connection and public read access.";
 
-          seasonInfo.innerHTML =
-            "<p>Unable to load competition data.</p>";
+        if (seasonInfo) {
+          seasonInfo.textContent = message;
+        }
+
+        if (teamsList) {
+          teamsList.textContent = message;
         }
       }
     );
