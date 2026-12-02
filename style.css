@@ -4389,3 +4389,67 @@ footer {
 /* Public Teams page: show team and registered player clearly. */
 .public-team-card{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .public-player-name{display:block;color:#64748b;font-size:13px;font-weight:600;overflow-wrap:anywhere;}
+
+
+/* =========================================================
+   MOBILE NAVIGATION + TROPHY CABINET FIT
+   Keep all five public tabs visible without horizontal swipe.
+========================================================= */
+.site-header nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  overflow: visible;
+  min-width: 0;
+}
+.site-header nav a {
+  min-width: 0;
+  flex: initial;
+  padding: 7px 2px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.15;
+}
+.trophy-record-table {
+  width: 100%;
+  min-width: 0 !important;
+  table-layout: fixed;
+}
+.trophy-record-table th:first-child,
+.trophy-record-table td:first-child {
+  width: 78%;
+}
+.trophy-record-table th:last-child,
+.trophy-record-table td:last-child {
+  width: 22%;
+  text-align: center;
+}
+.trophy-record-table th,
+.trophy-record-table td {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 650px) {
+  .site-header nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 3px;
+  }
+  .site-header nav a {
+    min-height: 42px;
+    padding: 6px 1px;
+    font-size: clamp(8px, 2.35vw, 10px);
+    letter-spacing: -0.2px;
+  }
+  .trophy-record-table {
+    font-size: 12px;
+  }
+  .trophy-record-table th,
+  .trophy-record-table td {
+    padding: 8px 4px;
+  }
+}
