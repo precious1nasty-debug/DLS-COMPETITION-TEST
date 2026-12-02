@@ -529,3 +529,57 @@ button {
     border-radius: 14px;
   }
 }
+
+
+/* Trophy Cabinet: prevent table and action controls overflowing phones */
+#adminTrophyCabinetList {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.trophy-record-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.trophy-record-table th,
+.trophy-record-table td {
+  padding: 9px 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.trophy-record-table th:nth-child(1),
+.trophy-record-table td:nth-child(1) { width: 34%; }
+.trophy-record-table th:nth-child(2),
+.trophy-record-table td:nth-child(2) { width: 24%; }
+.trophy-record-table th:nth-child(3),
+.trophy-record-table td:nth-child(3) { width: 42%; }
+.trophy-record-table td button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 8px 5px;
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  #adminTrophyCabinetList,
+  #adminTrophyCabinetList table {
+    max-width: 100%;
+  }
+  .trophy-record-table {
+    font-size: 12px;
+  }
+  .trophy-record-table th,
+  .trophy-record-table td {
+    padding: 8px 4px;
+  }
+  .trophy-record-table td strong {
+    font-size: 14px;
+  }
+}
