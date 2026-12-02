@@ -219,107 +219,97 @@ const logoutButton =
 const seasonControlMessage =
   document.getElementById("seasonControlMessage");
 
-// =========================================================
-// ADMIN NAVIGATION
-// =========================================================
 
-const adminNavButtons =
-  document.querySelectorAll(".admin-nav-button");
+const trophyTeamNameInput = document.getElementById("trophyTeamName");
+const addTrophyButton = document.getElementById("addTrophyButton");
+const trophyCabinetMessage = document.getElementById("trophyCabinetMessage");
+const adminTrophyCabinetList = document.getElementById("adminTrophyCabinetList");
 
-const adminPageSections =
-  document.querySelectorAll(".admin-page-section");
-
-function showAdminPage(page) {
-
-  adminPageSections.forEach(function(section) {
-
-    const sectionPage =
-      section.dataset.adminPageSection;
-
-    section.style.display =
-      sectionPage === page
-        ? ""
-        : "none";
-  });
-
-  adminNavButtons.forEach(function(button) {
-
-    const buttonPage =
-      button.dataset.adminPage;
-
-    button.classList.toggle(
-      "active",
-      buttonPage === page
-    );
-  });
+function getCabinetTeam(record) {
+  return String(record?.teamName || record?.champion || "").trim();
 }
-
-adminNavButtons.forEach(function(button) {
-
-  button.addEventListener(
-    "click",
-    function() {
-
-      showAdminPage(
-        button.dataset.adminPage
-      );
-
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
-    }
+function getCabinetCount(record) {
+  const value = Number(record?.trophies);
+  return Number.isInteger(value) && value >= 0 ? value : (record?.champion ? 1 : 0);
+}
+function mergeLegacyTrophyRecords(data) {
+  const totals = new Map();
+  for (const record of [
+    ...(Array.isArray(data?.leagueHistory) ? data.leagueHistory : []),
+    ...(Array.isArray(data?.championsHistory) ? data.championsHistory : [])
+  ]) {
+    const teamName = getCabinetTeam(record);
+    if (!teamName) continue;
+    const key = teamName.toLocaleLowerCase();
+    const previous = totals.get(key);
+    totals.set(key, {
+      id: previous?.id || "cabinet-" + key.replace(/[^a-z0-9]+/g, "-"),
+      teamName: previous?.teamName || teamName,
+      trophies: (previous?.trophies || 0) + getCabinetCount(record)
+    });
+  }
+  return [...totals.values()];
+}
+function renderAdminTrophyCabinet() {
+  if (!adminTrophyCabinetList) return;
+  const rows = [...trophyCabinet].sort((a, b) =>
+    getCabinetCount(b) - getCabinetCount(a) ||
+    getCabinetTeam(a).localeCompare(getCabinetTeam(b))
   );
-});
-
-showAdminPage("registrations");
-
-
-function escapeHTML(value) {
-  const div = document.createElement("div");
-  div.textContent = String(value ?? "");
-  return div.innerHTML;
+  if (!rows.length) {
+    adminTrophyCabinetList.innerHTML = "<p>No trophy records yet.</p>";
+    return;
+  }
+  adminTrophyCabinetList.innerHTML = `
+    <table class="trophy-record-table">
+      <thead><tr><th>Team Name</th><th>Total Trophies</th></tr></thead>
+      <tbody>${rows.map(record => `
+        <tr><td>${escapeHTML(getCabinetTeam(record))}</td>
+        <td><strong>🏆 ${getCabinetCount(record)}</strong></td></tr>
+      `).join("")}</tbody>
+    </table>`;
 }
+async function addOneTrophy() {
+  const teamName = String(trophyTeamNameInput?.value || "").trim();
+  if (!teamName) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "Enter a team name first.";
+    return;
+  }
+  const existing = trophyCabinet.find(record =>
+    getCabinetTeam(record).toLocaleLowerCase() === teamName.toLocaleLowerCase()
+  );
+  const count = existing ? getCabinetCount(existing) : 0;
+  const action = existing
+    ? "increase " + teamName + " from " + count + " to " + (count + 1) + " trophies"
+    : "add " + teamName + " with 1 trophy";
+  if (!window.confirm("Are you sure you want to " + action + "? This cannot be undone.")) return;
 
+  const nextCabinet = existing
+    ? trophyCabinet.map(record => record.id === existing.id
+        ? { ...record, trophies: count + 1, updatedAt: Date.now() }
+        : record)
+    : [...trophyCabinet, {
+        id: "cabinet-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        teamName,
+        trophies: 1,
+        updatedAt: Date.now()
+      }];
 
-const trophyTeamNameInput=document.getElementById("trophyTeamName");
-const addTrophyButton=document.getElementById("addTrophyButton");
-const trophyCabinetMessage=document.getElementById("trophyCabinetMessage");
-const adminTrophyCabinetList=document.getElementById("adminTrophyCabinetList");
-function getCabinetTeam(r){return String(r?.teamName||r?.champion||"").trim();}
-function getCabinetCount(r){const n=Number(r?.trophies);return Number.isInteger(n)&&n>=0?n:(r?.champion?1:0);}
-function mergeLegacyTrophyRecords(data){
- const totals=new Map();
- for(const r of [...(Array.isArray(data?.leagueHistory)?data.leagueHistory:[]),...(Array.isArray(data?.championsHistory)?data.championsHistory:[])]){
-  const name=getCabinetTeam(r);if(!name)continue;const key=name.toLocaleLowerCase(),old=totals.get(key);
-  totals.set(key,{id:old?.id||"cabinet-"+key.replace(/[^a-z0-9]+/g,"-"),teamName:old?.teamName||name,trophies:(old?.trophies||0)+getCabinetCount(r)});
- }
- return [...totals.values()];
+  if (addTrophyButton) addTrophyButton.disabled = true;
+  try {
+    await setDoc(doc(window.db, "competition", "main"), { trophyCabinet: nextCabinet }, { merge: true });
+    trophyCabinet = nextCabinet;
+    if (trophyTeamNameInput) trophyTeamNameInput.value = "";
+    renderAdminTrophyCabinet();
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "✅ One trophy added to " + teamName + ".";
+  } catch (error) {
+    console.error("Trophy Cabinet update failed:", error);
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "❌ Could not add trophy: " + (error?.message || "Unknown error.");
+  } finally {
+    if (addTrophyButton) addTrophyButton.disabled = false;
+  }
 }
-function renderAdminTrophyCabinet(){
- if(!adminTrophyCabinetList)return;
- const rows=[...trophyCabinet].sort((a,b)=>getCabinetCount(b)-getCabinetCount(a)||getCabinetTeam(a).localeCompare(getCabinetTeam(b)));
- if(!rows.length){adminTrophyCabinetList.innerHTML="<p>No trophy records yet.</p>";return;}
- adminTrophyCabinetList.innerHTML=`<table class="trophy-record-table"><thead><tr><th>Team Name</th><th>Total Trophies</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(getCabinetTeam(r))}</td><td><strong>🏆 ${getCabinetCount(r)}</strong></td></tr>`).join("")}</tbody></table>`;
-}
-async function addOneTrophy(){
- const name=String(trophyTeamNameInput?.value||"").trim();
- if(!name){if(trophyCabinetMessage)trophyCabinetMessage.textContent="Enter a team name first.";return;}
- const old=trophyCabinet.find(r=>getCabinetTeam(r).toLocaleLowerCase()===name.toLocaleLowerCase());
- const count=old?getCabinetCount(old):0;
- const action=old?"increase its total to "+(count+1):"add this team with 1 trophy";
- if(!confirm("Confirm: "+name+" — "+action+"? This action cannot be undone."))return;
- const next=old?trophyCabinet.map(r=>r.id===old.id?{...r,teamName:getCabinetTeam(r),trophies:count+1,updatedAt:Date.now()}:r):[...trophyCabinet,{id:"cabinet-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),teamName:name,trophies:1,updatedAt:Date.now()}];
- if(addTrophyButton)addTrophyButton.disabled=true;
- try{
-  await setDoc(doc(window.db,"competition","main"),{trophyCabinet:next},{merge:true});
-  trophyCabinet=next;if(trophyTeamNameInput)trophyTeamNameInput.value="";
-  renderAdminTrophyCabinet();if(trophyCabinetMessage)trophyCabinetMessage.textContent="✅ One trophy added to "+name+".";
- }catch(error){console.error("Trophy Cabinet update failed:",error);if(trophyCabinetMessage)trophyCabinetMessage.textContent="❌ Could not add trophy: "+(error?.message||"Unknown error.");}
- finally{if(addTrophyButton)addTrophyButton.disabled=false;}
-}
-if(addTrophyButton)addTrophyButton.addEventListener("click",addOneTrophy);
-
+if (addTrophyButton) addTrophyButton.addEventListener("click", addOneTrophy);
 
 function normalizeTeamName(name) {
   return String(name || "")
@@ -479,7 +469,9 @@ function normalizeCompetitionData(data) {
     ...(data?.champions || {})
   };
 
-  trophyCabinet = Array.isArray(data?.trophyCabinet) ? data.trophyCabinet : mergeLegacyTrophyRecords(data);
+  trophyCabinet = Array.isArray(data?.trophyCabinet)
+    ? data.trophyCabinet
+    : mergeLegacyTrophyRecords(data);
 }
 
 async function loadCompetition() {
