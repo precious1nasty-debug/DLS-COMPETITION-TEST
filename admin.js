@@ -304,12 +304,52 @@ function renderAdminTrophyCabinet() {
   }
   adminTrophyCabinetList.innerHTML = `
     <table class="trophy-record-table">
-      <thead><tr><th>Team Name</th><th>Total Trophies</th></tr></thead>
+      <thead><tr><th>Team Name</th><th>Total Trophies</th><th>Action</th></tr></thead>
       <tbody>${rows.map(record => `
-        <tr><td>${escapeHTML(getCabinetTeam(record))}</td>
-        <td><strong>🏆 ${getCabinetCount(record)}</strong></td></tr>
+        <tr>
+          <td>${escapeHTML(getCabinetTeam(record))}</td>
+          <td><strong>🏆 ${getCabinetCount(record)}</strong></td>
+          <td><button type="button" class="increase-team-trophy-button" data-increase-team-trophy="${escapeHTML(record.id)}">➕ Increase +1 Trophy</button></td>
+        </tr>
       `).join("")}</tbody>
     </table>`;
+}
+async function increaseOneTrophy(recordId) {
+  const existing = trophyCabinet.find(record => String(record.id) === String(recordId));
+  if (!existing) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "Team record not found. Refresh and try again.";
+    return;
+  }
+  const teamName = getCabinetTeam(existing);
+  const count = getCabinetCount(existing);
+  if (!window.confirm("Are you sure you want to add 1 trophy to " + teamName + "? Their total will increase from " + count + " to " + (count + 1) + ". This cannot be undone.")) return;
+
+  const nextCabinet = trophyCabinet.map(record =>
+    String(record.id) === String(recordId)
+      ? { ...record, trophies: count + 1, updatedAt: Date.now() }
+      : record
+  );
+
+  if (adminTrophyCabinetList) {
+    adminTrophyCabinetList.querySelectorAll("button").forEach(button => button.disabled = true);
+  }
+  try {
+    await setDoc(doc(window.db, "competition", "main"), { trophyCabinet: nextCabinet }, { merge: true });
+    trophyCabinet = nextCabinet;
+    renderAdminTrophyCabinet();
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "✅ One trophy added to " + teamName + ".";
+  } catch (error) {
+    console.error("Trophy Cabinet increment failed:", error);
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "❌ Could not add trophy: " + (error?.message || "Unknown error.");
+    renderAdminTrophyCabinet();
+  }
+}
+if (adminTrophyCabinetList) {
+  adminTrophyCabinetList.addEventListener("click", function(event) {
+    const button = event.target.closest("[data-increase-team-trophy]");
+    if (!button) return;
+    increaseOneTrophy(button.dataset.increaseTeamTrophy);
+  });
 }
 async function addOneTrophy() {
   const teamName = String(trophyTeamNameInput?.value || "").trim();
@@ -320,22 +360,18 @@ async function addOneTrophy() {
   const existing = trophyCabinet.find(record =>
     getCabinetTeam(record).toLocaleLowerCase() === teamName.toLocaleLowerCase()
   );
-  const count = existing ? getCabinetCount(existing) : 0;
-  const action = existing
-    ? "increase " + teamName + " from " + count + " to " + (count + 1) + " trophies"
-    : "add " + teamName + " with 1 trophy";
-  if (!window.confirm("Are you sure you want to " + action + "? This cannot be undone.")) return;
+  if (existing) {
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "This team is already in the Trophy Cabinet. Use its Increase +1 Trophy button below.";
+    return;
+  }
+  if (!window.confirm("Are you sure you want to add " + teamName + " with 1 trophy? This cannot be undone.")) return;
 
-  const nextCabinet = existing
-    ? trophyCabinet.map(record => record.id === existing.id
-        ? { ...record, trophies: count + 1, updatedAt: Date.now() }
-        : record)
-    : [...trophyCabinet, {
-        id: "cabinet-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
-        teamName,
-        trophies: 1,
-        updatedAt: Date.now()
-      }];
+  const nextCabinet = [...trophyCabinet, {
+    id: "cabinet-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+    teamName,
+    trophies: 1,
+    updatedAt: Date.now()
+  }];
 
   if (addTrophyButton) addTrophyButton.disabled = true;
   try {
@@ -343,10 +379,10 @@ async function addOneTrophy() {
     trophyCabinet = nextCabinet;
     if (trophyTeamNameInput) trophyTeamNameInput.value = "";
     renderAdminTrophyCabinet();
-    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "✅ One trophy added to " + teamName + ".";
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "✅ " + teamName + " added with 1 trophy. Use the button beside the team to increase its total.";
   } catch (error) {
     console.error("Trophy Cabinet update failed:", error);
-    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "❌ Could not add trophy: " + (error?.message || "Unknown error.");
+    if (trophyCabinetMessage) trophyCabinetMessage.textContent = "❌ Could not add team: " + (error?.message || "Unknown error.");
   } finally {
     if (addTrophyButton) addTrophyButton.disabled = false;
   }
