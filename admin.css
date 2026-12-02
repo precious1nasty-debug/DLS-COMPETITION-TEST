@@ -408,3 +408,7 @@ p {
   margin: 0;
   background: #b91c1c;
 }
+
+
+/* Trophy Cabinet admin controls */
+#trophyTeamName{width:100%;max-width:520px;box-sizing:border-box;padding:12px;margin:8px 0 14px}#addTrophyButton{display:block;padding:12px 18px;font-weight:800}#trophyCabinetMessage{min-height:22px}
