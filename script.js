@@ -50,8 +50,7 @@ let champions = {
   prizeCurrency: ""
 };
 
-let leagueHistory = [];
-let championsHistory = [];
+let trophyCabinet = [];
 
 
 // =========================================================
@@ -112,11 +111,7 @@ const championsPodiumContent =
     "championsPodiumContent"
   );
 
-const leagueHistoryContent =
-  document.getElementById("leagueHistoryContent");
-
-const championsHistoryContent =
-  document.getElementById("championsHistoryContent");
+const trophyCabinetContent=document.getElementById("trophyCabinetContent");
 
 const registrationForm =
   document.getElementById(
@@ -303,6 +298,16 @@ function isRegularLeagueComplete() {
 // LOAD COMPETITION
 // =========================================================
 
+function publicCabinetTeam(r){return String(r?.teamName||r?.champion||"").trim();}
+function publicCabinetCount(r){const n=Number(r?.trophies);return Number.isInteger(n)&&n>=0?n:(r?.champion?1:0);}
+function mergePublicLegacyTrophyRecords(data){
+ const totals=new Map();
+ for(const r of [...(Array.isArray(data?.leagueHistory)?data.leagueHistory:[]),...(Array.isArray(data?.championsHistory)?data.championsHistory:[])]){
+  const name=publicCabinetTeam(r);if(!name)continue;const key=name.toLocaleLowerCase(),old=totals.get(key);
+  totals.set(key,{teamName:old?.teamName||name,trophies:(old?.trophies||0)+publicCabinetCount(r)});
+ }
+ return [...totals.values()];
+}
 function loadCompetition() {
 
   try {
@@ -320,8 +325,7 @@ function loadCompetition() {
 
         if (!snapshot.exists()) {
 
-          leagueHistory = [];
-          championsHistory = [];
+          trophyCabinet = [];
           renderEverything();
 
           return;
@@ -343,15 +347,7 @@ function loadCompetition() {
             ? data.fixtures
             : [];
 
-        leagueHistory =
-          Array.isArray(data.leagueHistory)
-            ? data.leagueHistory
-            : [];
-
-        championsHistory =
-          Array.isArray(data.championsHistory)
-            ? data.championsHistory
-            : [];
+        trophyCabinet=Array.isArray(data.trophyCabinet)?data.trophyCabinet:mergePublicLegacyTrophyRecords(data);
 
 
         if (
@@ -2520,78 +2516,12 @@ if (registrationForm) {
 }
 
 
-// =========================================================
-// ADMIN-UPLOADED LEAGUE AND CHAMPIONS LEAGUE WINNERS
-// The admin uploads one champion and season/year per competition.
-// =========================================================
-
-function getPublicTitleTeam(record) {
-  return String(record?.teamName || record?.champion || "").trim();
+function renderTrophyCabinet(){
+ if(!trophyCabinetContent)return;
+ const rows=[...trophyCabinet].filter(r=>publicCabinetTeam(r)).sort((a,b)=>publicCabinetCount(b)-publicCabinetCount(a)||publicCabinetTeam(a).localeCompare(publicCabinetTeam(b)));
+ if(!rows.length){trophyCabinetContent.innerHTML="<p>No trophies have been recorded yet.</p>";return;}
+ trophyCabinetContent.innerHTML=`<div class="table-wrapper"><table class="trophy-record-table"><thead><tr><th>Team Name</th><th>Total Trophies</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${escapeHTML(publicCabinetTeam(r))}</td><td><strong>🏆 ${publicCabinetCount(r)}</strong></td></tr>`).join("")}</tbody></table></div>`;
 }
-
-function getPublicTitleTrophies(record) {
-  const value = Number(record?.trophies);
-  if (Number.isInteger(value) && value >= 0) return value;
-  return record?.champion ? 1 : 0;
-}
-
-function renderCompetitionTitleHistory(container, records, competitionLabel) {
-  if (!container) return;
-
-  const validRecords = Array.isArray(records)
-    ? [...records].filter(record => getPublicTitleTeam(record))
-    : [];
-
-  validRecords.sort((a, b) =>
-    getPublicTitleTrophies(b) - getPublicTitleTrophies(a) ||
-    getPublicTitleTeam(a).localeCompare(getPublicTitleTeam(b))
-  );
-
-  if (!validRecords.length) {
-    container.innerHTML = `<p>No ${competitionLabel} trophy records yet.</p>`;
-    return;
-  }
-
-  const rows = validRecords.map((record, index) => `
-    <tr>
-      <td>${index + 1}</td>
-      <td>${escapeHTML(getPublicTitleTeam(record))}</td>
-      <td><strong>🏆 ${getPublicTitleTrophies(record)}</strong></td>
-    </tr>
-  `).join("");
-
-  container.innerHTML = `
-    <div class="table-wrapper">
-      <table class="trophy-record-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Team Name</th>
-            <th>Trophies Won</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-  `;
-}
-
-function renderLeagueHistory() {
-  renderCompetitionTitleHistory(
-    leagueHistoryContent,
-    leagueHistory,
-    "League"
-  );
-}
-
-function renderChampionsHistory() {
-  renderCompetitionTitleHistory(
-    championsHistoryContent,
-    championsHistory,
-    "Champions League"
-  );
-}
-
 
 // =========================================================
 // RENDER EVERYTHING
@@ -2603,9 +2533,7 @@ function renderEverything() {
 
   renderWinnerCelebration();
 
-  renderLeagueHistory();
-
-  renderChampionsHistory();
+  renderTrophyCabinet();
 
   renderTeams();
 
