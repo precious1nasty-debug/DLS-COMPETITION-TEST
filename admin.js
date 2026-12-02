@@ -79,6 +79,9 @@ let champions = {
   thirdPlace: ""
 };
 
+let leagueHistory = [];
+let championsHistory = [];
+
 let competitionUnsubscribe = null;
 let registrationUnsubscribe = null;
 
@@ -217,6 +220,36 @@ const logoutButton =
 const seasonControlMessage =
   document.getElementById("seasonControlMessage");
 
+const leagueTitleSeasonInput =
+  document.getElementById("leagueTitleSeason");
+
+const leagueTitleChampionInput =
+  document.getElementById("leagueTitleChampion");
+
+const saveLeagueTitleButton =
+  document.getElementById("saveLeagueTitleButton");
+
+const leagueTitleMessage =
+  document.getElementById("leagueTitleMessage");
+
+const adminLeagueTitleList =
+  document.getElementById("adminLeagueTitleList");
+
+const championsTitleSeasonInput =
+  document.getElementById("championsTitleSeason");
+
+const championsTitleChampionInput =
+  document.getElementById("championsTitleChampion");
+
+const saveChampionsTitleButton =
+  document.getElementById("saveChampionsTitleButton");
+
+const championsTitleMessage =
+  document.getElementById("championsTitleMessage");
+
+const adminChampionsTitleList =
+  document.getElementById("adminChampionsTitleList");
+
 // =========================================================
 // ADMIN NAVIGATION
 // =========================================================
@@ -277,6 +310,210 @@ function escapeHTML(value) {
   const div = document.createElement("div");
   div.textContent = String(value ?? "");
   return div.innerHTML;
+}
+
+function renderTitleHistoryAdmin(records, container, emptyMessage, deleteAttribute) {
+  if (!container) return;
+
+  const validRecords = Array.isArray(records)
+    ? [...records].filter(record =>
+        String(record?.champion || "").trim() &&
+        String(record?.seasonName || "").trim()
+      )
+    : [];
+
+  validRecords.sort((a, b) =>
+    Number(b.completedAt || 0) - Number(a.completedAt || 0)
+  );
+
+  if (!validRecords.length) {
+    container.innerHTML = `<p>${emptyMessage}</p>`;
+    return;
+  }
+
+  container.innerHTML = validRecords.map(record => `
+    <div class="league-title-admin-record">
+      <strong>${escapeHTML(record.seasonName)}</strong>
+      <span>🏆 ${escapeHTML(record.champion)}</span>
+      <button
+        type="button"
+        ${deleteAttribute}="${escapeHTML(record.id)}"
+      >Delete</button>
+    </div>
+  `).join("");
+}
+
+function renderLeagueTitleHistoryAdmin() {
+  renderTitleHistoryAdmin(
+    leagueHistory,
+    adminLeagueTitleList,
+    "No league winners uploaded yet.",
+    "data-delete-league-title"
+  );
+}
+
+function renderChampionsTitleHistoryAdmin() {
+  renderTitleHistoryAdmin(
+    championsHistory,
+    adminChampionsTitleList,
+    "No Champions League winners uploaded yet.",
+    "data-delete-champions-title"
+  );
+}
+
+async function saveTitleHistoryRecord(type) {
+  const isChampions = type === "champions";
+  const seasonInput = isChampions
+    ? championsTitleSeasonInput
+    : leagueTitleSeasonInput;
+  const championInput = isChampions
+    ? championsTitleChampionInput
+    : leagueTitleChampionInput;
+  const message = isChampions
+    ? championsTitleMessage
+    : leagueTitleMessage;
+  const records = isChampions ? championsHistory : leagueHistory;
+  const field = isChampions ? "championsHistory" : "leagueHistory";
+  const label = isChampions ? "Champions League" : "League";
+  const idPrefix = isChampions ? "champions-title-" : "league-title-";
+
+  const seasonName = String(seasonInput?.value || "").trim();
+  const champion = String(championInput?.value || "").trim();
+
+  if (!seasonName || !champion) {
+    if (message) {
+      message.textContent =
+        "Enter both the season/year and winning team.";
+    }
+    return;
+  }
+
+  const duplicate = records.some(record =>
+    String(record?.seasonName || "").trim().toLowerCase() ===
+    seasonName.toLowerCase()
+  );
+
+  if (duplicate) {
+    if (message) {
+      message.textContent =
+        `A ${label} winner is already recorded for this season/year. Delete that record first if you need to replace it.`;
+    }
+    return;
+  }
+
+  const nextHistory = [
+    ...records,
+    {
+      id: idPrefix + Date.now(),
+      seasonName,
+      champion,
+      completedAt: Date.now()
+    }
+  ];
+
+  try {
+    await setDoc(
+      doc(window.db, "competition", "main"),
+      { [field]: nextHistory },
+      { merge: true }
+    );
+
+    if (isChampions) {
+      championsHistory = nextHistory;
+      championsTitleSeasonInput.value = "";
+      championsTitleChampionInput.value = "";
+      renderChampionsTitleHistoryAdmin();
+    } else {
+      leagueHistory = nextHistory;
+      leagueTitleSeasonInput.value = "";
+      leagueTitleChampionInput.value = "";
+      renderLeagueTitleHistoryAdmin();
+    }
+
+    if (message) {
+      message.textContent = `✅ ${label} winner saved and published.`;
+    }
+  } catch (error) {
+    console.error(label + " title save failed:", error);
+    if (message) {
+      message.textContent =
+        "❌ Could not save winner: " +
+        (error?.message || "Unknown error.");
+    }
+  }
+}
+
+async function deleteTitleHistoryRecord(type, recordId) {
+  if (!recordId) return;
+
+  const isChampions = type === "champions";
+  const records = isChampions ? championsHistory : leagueHistory;
+  const field = isChampions ? "championsHistory" : "leagueHistory";
+  const label = isChampions ? "Champions League" : "League";
+  const message = isChampions ? championsTitleMessage : leagueTitleMessage;
+
+  if (!confirm(`Delete this ${label} winner record?`)) return;
+
+  const nextHistory = records.filter(record =>
+    String(record?.id || "") !== String(recordId)
+  );
+
+  try {
+    await setDoc(
+      doc(window.db, "competition", "main"),
+      { [field]: nextHistory },
+      { merge: true }
+    );
+
+    if (isChampions) {
+      championsHistory = nextHistory;
+      renderChampionsTitleHistoryAdmin();
+    } else {
+      leagueHistory = nextHistory;
+      renderLeagueTitleHistoryAdmin();
+    }
+
+    if (message) {
+      message.textContent = `${label} winner record deleted.`;
+    }
+  } catch (error) {
+    console.error(label + " title delete failed:", error);
+    if (message) {
+      message.textContent =
+        "❌ Could not delete the record: " +
+        (error?.message || "Unknown error.");
+    }
+  }
+}
+
+if (saveLeagueTitleButton) {
+  saveLeagueTitleButton.addEventListener("click", () =>
+    saveTitleHistoryRecord("league")
+  );
+}
+
+if (saveChampionsTitleButton) {
+  saveChampionsTitleButton.addEventListener("click", () =>
+    saveTitleHistoryRecord("champions")
+  );
+}
+
+if (adminLeagueTitleList) {
+  adminLeagueTitleList.addEventListener("click", function(event) {
+    const button = event.target.closest("[data-delete-league-title]");
+    if (button) {
+      deleteTitleHistoryRecord("league", button.dataset.deleteLeagueTitle);
+    }
+  });
+}
+
+if (adminChampionsTitleList) {
+  adminChampionsTitleList.addEventListener("click", function(event) {
+    const button = event.target.closest("[data-delete-champions-title]");
+    if (button) {
+      deleteTitleHistoryRecord("champions", button.dataset.deleteChampionsTitle);
+    }
+  });
 }
 
 function normalizeTeamName(name) {
@@ -436,6 +673,14 @@ function normalizeCompetitionData(data) {
     ...createDefaultChampions(),
     ...(data?.champions || {})
   };
+
+  leagueHistory = Array.isArray(data?.leagueHistory)
+    ? data.leagueHistory
+    : [];
+
+  championsHistory = Array.isArray(data?.championsHistory)
+    ? data.championsHistory
+    : [];
 }
 
 async function loadCompetition() {
@@ -461,7 +706,12 @@ async function loadCompetition() {
       season = createDefaultSeason();
       knockout = createDefaultKnockout();
       champions = createDefaultChampions();
+      leagueHistory = [];
+      championsHistory = [];
     }
+
+    renderLeagueTitleHistoryAdmin();
+    renderChampionsTitleHistoryAdmin();
 
     if (typeof renderAll === "function") {
       renderAll();
@@ -497,7 +747,9 @@ async function saveCompetition() {
         teams,
         fixtures,
         knockout,
-        champions
+        champions,
+        leagueHistory,
+        championsHistory
       },
       {
         merge: true
@@ -5302,29 +5554,26 @@ function validateChampionsBeforeStart() {
 
 // =========================================================
 // CHECK WHETHER ALL LEAGUE FIXTURES ARE COMPLETE
+// Used by existing season-completion controls.
+// This helper does not create or save title records.
 // =========================================================
 
 function areLeagueFixturesComplete() {
-
-  if (
-    !Array.isArray(fixtures) ||
-    fixtures.length === 0
-  ) {
-
+  if (!Array.isArray(fixtures) || fixtures.length === 0) {
     return false;
   }
 
-
-  return fixtures.every(
-    function(fixture) {
-
-      return (
-        fixture.voided === true ||
-        (fixture.homeScore !== null && fixture.homeScore !== undefined &&
-         fixture.awayScore !== null && fixture.awayScore !== undefined)
-      );
-    }
-  );
+  return fixtures.every(function(fixture) {
+    return (
+      fixture.voided === true ||
+      (
+        fixture.homeScore !== null &&
+        fixture.homeScore !== undefined &&
+        fixture.awayScore !== null &&
+        fixture.awayScore !== undefined
+      )
+    );
+  });
 }
 
 
@@ -9329,8 +9578,8 @@ async function clearCompetition() {
       "• Fixtures\n" +
       "• Results\n" +
       "• Champions League knockout stages\n" +
-      "• Competition winners\n" +
-      "• Season settings\n\n" +
+      "• Current fixtures, results and season settings\n\n" +
+      "🏆 League and Champions League winner records will be preserved.\n\n" +
       "✅ Approved teams will NOT be deleted.\n\n" +
       "This action cannot be undone."
     );
@@ -9361,37 +9610,27 @@ async function clearCompetition() {
 
 
   /*
-   * Keep approved teams.
-   *
-   * Only competition-specific data
-   * is reset.
+   * Reset only the active competition fields.
+   * Admin-uploaded league title records are kept unchanged.
+   * Restore the in-memory competition if saving fails.
    */
+  const previousFixtures = fixtures;
+  const previousSeason = season;
+  const previousKnockout = knockout;
+  const previousChampions = champions;
 
   fixtures = [];
+  season = createDefaultSeason();
+  knockout = createDefaultKnockout();
+  champions = createDefaultChampions();
 
-
-  season =
-    createDefaultSeason();
-
-
-  knockout =
-    createDefaultKnockout();
-
-
-  champions =
-    createDefaultChampions();
-
-
-  /*
-   * Save the reset competition while
-   * preserving the existing approved teams.
-   */
-
-  const saved =
-    await saveCompetition();
-
+  const saved = await saveCompetition();
 
   if (!saved) {
+    fixtures = previousFixtures;
+    season = previousSeason;
+    knockout = previousKnockout;
+    champions = previousChampions;
     return;
   }
 
