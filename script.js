@@ -553,18 +553,23 @@ function renderTeams() {
   teamsList.innerHTML =
     teams
       .map(
-        (team, index) => `
-          <div class="team-card">
+        (team, index) => {
+          const playerName =
+            team?.playerName ||
+            team?.player ||
+            "";
 
-            <strong>
-              ${index + 1}.
-              ${escapeHTML(
-                getTeamName(team)
-              )}
-            </strong>
-
-          </div>
-        `
+          return `
+            <div class="team-card public-team-card">
+              <strong>
+                ${index + 1}. ${escapeHTML(getTeamName(team))}
+              </strong>
+              <span class="public-player-name">
+                ${escapeHTML(playerName)}
+              </span>
+            </div>
+          `;
+        }
       )
       .join("");
 }
@@ -2554,49 +2559,26 @@ function renderEverything() {
   const championsBracketTop =
     document.getElementById("championsBracketTop");
 
-  const championsNav =
-    document.querySelector(
-      'a[href="#champions"]'
-    );
-
-
   const championsActive =
     season.format === "champions";
 
+  const knockoutIsCurrent =
+    championsActive &&
+    season.started === true &&
+    season.phase === "knockout";
 
   if (championsSection) {
-
-    championsSection.style.display =
-      championsActive
-        ? ""
-        : "none";
+    championsSection.style.display = "none";
   }
 
   if (championsBracketTop) {
-
     championsBracketTop.style.display =
-      championsActive
-        ? ""
-        : "none";
+      knockoutIsCurrent ? "" : "none";
   }
 
-
-  if (championsNav) {
-
-    championsNav.style.display =
-      championsActive
-        ? ""
-        : "none";
-  }
-
-
+  // Keep the league/group standings visible below the knockout bracket.
   if (leagueTableDropdown) {
-
-    leagueTableDropdown.open =
-      !(
-        season.format === "champions" &&
-        season.phase === "knockout"
-      );
+    leagueTableDropdown.open = true;
   }
 
   if (championsActive) {
