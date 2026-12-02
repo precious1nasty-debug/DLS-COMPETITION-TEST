@@ -2525,80 +2525,53 @@ if (registrationForm) {
 // The admin uploads one champion and season/year per competition.
 // =========================================================
 
+function getPublicTitleTeam(record) {
+  return String(record?.teamName || record?.champion || "").trim();
+}
+
+function getPublicTitleTrophies(record) {
+  const value = Number(record?.trophies);
+  if (Number.isInteger(value) && value >= 0) return value;
+  return record?.champion ? 1 : 0;
+}
+
 function renderCompetitionTitleHistory(container, records, competitionLabel) {
   if (!container) return;
 
   const validRecords = Array.isArray(records)
-    ? [...records].filter(record =>
-        String(record?.champion || "").trim() &&
-        String(record?.seasonName || "").trim()
-      )
+    ? [...records].filter(record => getPublicTitleTeam(record))
     : [];
 
   validRecords.sort((a, b) =>
-    Number(b.completedAt || 0) - Number(a.completedAt || 0)
+    getPublicTitleTrophies(b) - getPublicTitleTrophies(a) ||
+    getPublicTitleTeam(a).localeCompare(getPublicTitleTeam(b))
   );
 
   if (!validRecords.length) {
-    container.innerHTML =
-      `<p>No ${competitionLabel} winners have been uploaded yet.</p>`;
+    container.innerHTML = `<p>No ${competitionLabel} trophy records yet.</p>`;
     return;
   }
 
-  const titleCounts = {};
-
-  validRecords.forEach(record => {
-    const champion = String(record.champion || "").trim();
-    const key = champion.toLowerCase();
-
-    if (!titleCounts[key]) {
-      titleCounts[key] = { team: champion, titles: 0 };
-    }
-
-    titleCounts[key].titles++;
-  });
-
-  const titleRows = Object.values(titleCounts)
-    .sort((a, b) =>
-      b.titles - a.titles || a.team.localeCompare(b.team)
-    )
-    .map((item, index) => `
-      <tr>
-        <td>${index + 1}</td>
-        <td>${escapeHTML(item.team)}</td>
-        <td><strong>${item.titles}</strong></td>
-      </tr>
-    `).join("");
-
-  const seasonCards = validRecords.map(record => `
-    <article class="league-history-card">
-      <div class="league-history-season">
-        <strong>${escapeHTML(record.seasonName)}</strong>
-      </div>
-      <div class="league-history-podium">
-        <div class="history-champion">
-          <span>🏆 ${competitionLabel} Winner</span>
-          <strong>${escapeHTML(record.champion)}</strong>
-        </div>
-      </div>
-    </article>
+  const rows = validRecords.map((record, index) => `
+    <tr>
+      <td>${index + 1}</td>
+      <td>${escapeHTML(getPublicTitleTeam(record))}</td>
+      <td><strong>🏆 ${getPublicTitleTrophies(record)}</strong></td>
+    </tr>
   `).join("");
 
   container.innerHTML = `
-    <div class="league-title-record">
-      <h3>🏆 All-Time ${competitionLabel} Titles</h3>
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr><th>Pos</th><th>Team</th><th>Titles</th></tr>
-          </thead>
-          <tbody>${titleRows}</tbody>
-        </table>
-      </div>
-    </div>
-    <div class="league-season-records">
-      <h3>📜 ${competitionLabel} Winners by Season</h3>
-      ${seasonCards}
+    <div class="table-wrapper">
+      <table class="trophy-record-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Team Name</th>
+            <th>Trophies Won</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
     </div>
   `;
 }
